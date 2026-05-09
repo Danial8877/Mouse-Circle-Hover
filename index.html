@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="fa">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mouse Hover</title>
+  </head>
+  <body>
+    <a href="">efef</a>
+    <script>
+      (function () {
+        // بررسی پشتیبانی
+        if (!matchMedia("(any-pointer:fine)").matches) return;
+
+        // ایجاد عنصر کاستوم کرسر
+        const cursor = document.createElement("div");
+        cursor.style.cssText = `
+    position: fixed;
+    width: 50px;
+    height: 50px;
+    border: 3px solid #000;
+    border-radius: 50%;
+    pointer-events: none;
+    transform: scale(1) translate(0, 0);
+    transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.4, 1.1), width 0.3s ease, height 0.3s ease;
+    left: -9999px;
+    top: -9999px;
+    z-index: 99999;
+    will-change: transform, left, top;
+    backdrop-filter: blur(2px);
+    background: rgba(0,0,0,0.05);
+  `;
+        document.body.appendChild(cursor);
+
+        // متغیرها
+        let targetX = -9999,
+          targetY = -9999;
+        let currentX = -9999,
+          currentY = -9999;
+        let originalWidth = 50,
+          originalHeight = 50;
+        let rafId = null;
+        let isVisible = true;
+        let isHoveringLink = false;
+
+        // تابع به‌روزرسانی موقعیت با اینرسی و حرکت روان
+        function animate() {
+          // حرکت نرم با اینرسی (easing)
+          const dx = targetX - currentX;
+          const dy = targetY - currentY;
+
+          currentX += dx * 0.25; // فاکتور نرمی حرکت (کمتر = نرم‌تر)
+          currentY += dy * 0.25;
+
+          cursor.style.left = currentX + "px";
+          cursor.style.top = currentY + "px";
+
+          if (Math.abs(dx) > 0.1 || Math.abs(dy) > 0.1) {
+            rafId = requestAnimationFrame(animate);
+          } else {
+            rafId = null;
+          }
+        }
+
+        function scheduleUpdate(x, y) {
+          targetX = x - 25;
+          targetY = y - 25;
+
+          if (rafId === null && isVisible) {
+            rafId = requestAnimationFrame(animate);
+          }
+        }
+
+        // تغییر سایز روی لینک‌ها
+        function enlargeCursor() {
+          if (isHoveringLink) return;
+          isHoveringLink = true;
+          cursor.style.width = "70px";
+          cursor.style.height = "70px";
+          cursor.style.transform = "scale(1.1)";
+          cursor.style.borderColor = "#ff4444";
+          cursor.style.background = "rgba(255,68,68,0.1)";
+        }
+
+        function resetCursor() {
+          if (!isHoveringLink) return;
+          isHoveringLink = false;
+          cursor.style.width = originalWidth + "px";
+          cursor.style.height = originalHeight + "px";
+          cursor.style.transform = "scale(1)";
+          cursor.style.borderColor = "#000";
+          cursor.style.background = "rgba(0,0,0,0.05)";
+        }
+
+        // هندلر حرکت ماوس
+        const onMouseMove = (e) => {
+          isVisible = true;
+          cursor.style.transform = "scale(1)";
+          scheduleUpdate(e.clientX, e.clientY);
+
+          // بررسی اینکه روی لینک هست یا نه
+          const element = document.elementFromPoint(e.clientX, e.clientY);
+          const isLink = element?.closest(
+            'a, button, [role="button"], input, [data-cursor-hover]',
+          );
+
+          if (isLink && !isHoveringLink) {
+            enlargeCursor();
+          } else if (!isLink && isHoveringLink) {
+            resetCursor();
+          }
+        };
+
+        // وقتی موس از صفحه خارج شد
+        const onMouseLeave = () => {
+          isVisible = false;
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+          cursor.style.transform = "scale(0)";
+          resetCursor();
+        };
+
+        const onMouseEnter = () => {
+          isVisible = true;
+          cursor.style.transform = "scale(1)";
+        };
+
+        // اضافه کردن event listenerها
+        document.addEventListener("mousemove", onMouseMove);
+        document.addEventListener("mouseleave", onMouseLeave);
+        document.addEventListener("mouseenter", onMouseEnter);
+
+        // بررسی hover روی لینک‌ها با استفاده از mouseover (بهترین پرفورمنس)
+        document.addEventListener("mouseover", (e) => {
+          const isLink = e.target.closest?.(
+            'a, button, [role="button"], input, [data-cursor-hover]',
+          );
+          if (isLink && !isHoveringLink && isVisible) {
+            enlargeCursor();
+          }
+        });
+
+        document.addEventListener("mouseout", (e) => {
+          const isLink = e.target.closest?.(
+            'a, button, [role="button"], input, [data-cursor-hover]',
+          );
+          if (isLink && isHoveringLink) {
+            resetCursor();
+          }
+        });
+
+        // cleanup function
+        window.cleanupCustomCursor = function () {
+          document.removeEventListener("mousemove", onMouseMove);
+          document.removeEventListener("mouseleave", onMouseLeave);
+          document.removeEventListener("mouseenter", onMouseEnter);
+          if (cursor && cursor.parentNode) cursor.remove();
+          if (rafId) cancelAnimationFrame(rafId);
+        };
+      })();
+    </script>
+  </body>
+</html>
